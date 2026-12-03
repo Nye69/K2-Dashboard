@@ -35,7 +35,7 @@ export function TopBar({ onSettings, name }: { onSettings: () => void; name: str
         <span className={`pill ${state[1]}`}><span className="dot" />{state[0]}</span>
       )}
       {conn === 'open' ? (
-        <span className="pill ok" title={t('top.connectedTitle')}><Wifi size={14} aria-hidden /><span className="pill-text">{t('top.connected')}</span></span>
+        <span className="pill ok conn" title={t('top.connectedTitle')}><Wifi size={14} aria-hidden /><span className="pill-text">{t('top.connected')}</span></span>
       ) : conn === 'connecting' ? (
         <span className="pill warn"><LoaderCircle size={14} className="spin" aria-hidden />{t('top.connecting')}</span>
       ) : (

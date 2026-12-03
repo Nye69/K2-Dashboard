@@ -1,9 +1,10 @@
-import { Check, Clock, Eye, FolderOpen, Layers, LoaderCircle, Pencil, Play, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react';
+import { Check, ChevronRight, Clock, Eye, FolderOpen, Layers, LoaderCircle, Pencil, Play, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatBytes, formatDate, formatDuration } from '../lib/format';
 import { deleteFile, listFiles, renameFile, runGcode, startPrint, uploadFile, type GcodeFile } from '../moonraker/api';
 import { calibrateThenPrintScript } from '../lib/calibration';
 import { PrintDialog } from './PrintDialog';
+import { FileSheet } from './FileSheet';
 import { renameTarget, splitName } from '../lib/rename';
 import { labelCuraObjects } from '../lib/labelObjects';
 import { usePrinter } from '../moonraker/usePrinter';
@@ -33,7 +34,8 @@ async function prepareUpload(file: File): Promise<{ file: File; objects: number 
   }
 }
 
-export function FilesCard({ viewerPath, onView }: { viewerPath: string | null; onView: (p: string) => void }) {
+/** compact (móvil): las filas abren la ficha del archivo (3D, imprimir, renombrar, borrar) en vez de mostrar botones. */
+export function FilesCard({ viewerPath, onView, compact = false }: { viewerPath: string | null; onView: (p: string) => void; compact?: boolean }) {
   const { conn, status, client } = usePrinter();
   const confirm = useConfirm();
   const t = useT();
@@ -46,6 +48,8 @@ export function FilesCard({ viewerPath, onView }: { viewerPath: string | null; o
   const [notice, setNotice] = useState('');
   const [printTarget, setPrintTarget] = useState<string | null>(null);
   const [calibrating, setCalibrating] = useState<string | null>(null);
+  // Ficha abierta en el móvil.
+  const [sheet, setSheet] = useState<GcodeFile | null>(null);
 
   const input = useRef<HTMLInputElement>(null);
 
@@ -122,6 +126,7 @@ export function FilesCard({ viewerPath, onView }: { viewerPath: string | null; o
     try {
       await renameFile(f.path, target.path);
       if (viewerPath === f.path) onView(target.path);
+      setSheet((s) => (s && s.path === f.path ? { ...s, path: target.path } : s));
       await refresh();
       return null;
     } catch (e) {
@@ -129,15 +134,18 @@ export function FilesCard({ viewerPath, onView }: { viewerPath: string | null; o
     }
   };
 
-  const doDelete = async (f: GcodeFile) => {
+  /** true si se borró. */
+  const doDelete = async (f: GcodeFile): Promise<boolean> => {
     const ok = await confirm({ title: t('files.deleteTitle'), message: t('files.deleteMessage', { file: f.path }), confirmLabel: t('files.delete'), danger: true });
-    if (!ok) return;
+    if (!ok) return false;
     try {
       setActionError('');
       await deleteFile(f.path);
       refresh();
+      return true;
     } catch (e) {
       setActionError((e as Error).message);
+      return false;
     }
   };
 
@@ -171,7 +179,7 @@ export function FilesCard({ viewerPath, onView }: { viewerPath: string | null; o
           <span className="sr-only">{t('files.search')}</span>
           <input type="search" placeholder={t('files.searchPlaceholder')} value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
-        <button className="btn primary" onClick={() => input.current?.click()} disabled={conn !== 'open'}>
+        <button className="btn go" onClick={() => input.current?.click()} disabled={conn !== 'open'}>
           <Upload size={18} aria-hidden />{t('files.upload')}
         </button>
         <input
@@ -239,9 +247,29 @@ export function FilesCard({ viewerPath, onView }: { viewerPath: string | null; o
               onView={() => onView(f.path)}
               onDelete={() => doDelete(f)}
               onRename={(name) => doRename(f, name)}
+              onOpen={compact ? () => setSheet(f) : undefined}
             />
           ))}
         </div>
+      )}
+      {sheet && (
+        <FileSheet
+          path={sheet.path}
+          size={sheet.size}
+          modified={sheet.modified}
+          onClose={() => setSheet(null)}
+          actions={{
+            canPrint: conn === 'open' && !busyPrinting && !calibrating,
+            isPrinting: busyPrinting && status.print_stats?.filename === sheet.path,
+            onPrint: (cal) => {
+              const path = sheet.path;
+              setSheet(null);
+              confirmPrint(path, cal);
+            },
+            onRename: (name) => doRename(sheet, name),
+            onDelete: () => doDelete(sheet),
+          }}
+        />
       )}
       {printTarget && <PrintDialog file={printTarget} onCancel={() => setPrintTarget(null)} onPrint={(cal) => confirmPrint(printTarget, cal)} />}
     </section>
@@ -257,6 +285,8 @@ function FileRow(p: {
   onView: () => void;
   onDelete: () => void;
   onRename: (name: string) => Promise<string | null>;
+  /** Móvil: toda la fila abre la ficha. */
+  onOpen?: () => void;
 }) {
   const [ref, visible] = useInView<HTMLDivElement>();
   const t = useT();
@@ -288,6 +318,24 @@ function FileRow(p: {
     setEditing(false);
     setRenameError('');
   };
+  if (p.onOpen) {
+    return (
+      <div ref={ref} className="file compact">
+        <button className="file-open" onClick={p.onOpen} aria-label={t('sheet.openAria', { file: p.file.path })}>
+          <span className="thumb">{info.thumbnail ? <img src={info.thumbnail} alt="" loading="lazy" /> : <Layers size={22} aria-hidden />}</span>
+          <span className="file-main">
+            <span className="file-name">{p.file.path}</span>
+            <span className="file-meta">
+              {info.estimatedSeconds != null && <span><Clock size={12} aria-hidden />{formatDuration(info.estimatedSeconds)}</span>}
+              <span>{formatBytes(p.file.size)}</span>
+              <span>{formatDate(p.file.modified, lang)}</span>
+            </span>
+          </span>
+          <ChevronRight size={18} aria-hidden className="file-chev" />
+        </button>
+      </div>
+    );
+  }
   return (
     <div ref={ref} className={`file ${p.active ? 'active' : ''}`}>
       <div className="thumb">{info.thumbnail ? <img src={info.thumbnail} alt="" loading="lazy" /> : <Layers size={22} aria-hidden />}</div>

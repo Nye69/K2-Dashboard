@@ -19,6 +19,14 @@ export const en: Record<Key, string> = {
   'top.settings': 'Settings',
   'top.logout': 'Sign out',
 
+  'nav.label': 'Sections',
+  'nav.print': 'Print',
+  'nav.control': 'Control',
+  'nav.files': 'Files',
+  'nav.history': 'History',
+  'sheet.layers': '{n} layers',
+  'sheet.openAria': 'Open {file}',
+
   'app.missingHost': 'Enter the printer IP to connect.',
   'app.openSettings': 'Open settings',
 
@@ -55,6 +63,7 @@ export const en: Record<Key, string> = {
   'print.ends': 'Ends',
   'print.elapsed': 'Elapsed',
   'print.layer': 'Layer',
+  'print.layerOf': 'Layer {n} of {total}',
   'print.resume': 'Resume',
   'print.pause': 'Pause',
   'print.stop': 'Stop',
@@ -102,6 +111,7 @@ export const en: Record<Key, string> = {
   'speed.ultrafast': 'Ultrafast',
   'control.fanPart': 'Part cooling fan',
   'control.fanAux': 'Auxiliary fan',
+  'control.fanShort': 'Fan',
   'control.exactSpeed': 'Exact speed',
   'control.flow': 'Flow',
   'control.changeFilament': 'Change filament',
