@@ -1,4 +1,4 @@
-import { CalendarClock, CircleCheck, Clock, Hourglass, Layers, Pause, Play, Printer, Square } from 'lucide-react';
+import { Box, CalendarClock, CircleCheck, Clock, Hourglass, Layers, Pause, Play, Printer, Square } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { pickTimes, remainingSeconds } from '../lib/eta';
 import { useCrealityTimes } from '../moonraker/crealityLive';
@@ -23,7 +23,8 @@ export function useFileInfo(path: string | null | undefined, modified = 0) {
   return info;
 }
 
-export function PrintCard() {
+/** onView3D: en el móvil, abre la ficha con la vista 3D del archivo que se imprime. */
+export function PrintCard({ onView3D }: { onView3D?: (path: string) => void } = {}) {
   const { conn, status, markUserPause } = usePrinter();
   const t = useT();
   const lang = useLang();
@@ -77,7 +78,7 @@ export function PrintCard() {
 
   return (
     <section className="card" aria-labelledby="print-title">
-      <div className="card-head">
+      <div className="card-head print-head">
         <Printer size={18} aria-hidden color="var(--text-2)" />
         <h2 id="print-title">{t('print.title')}</h2>
       </div>
@@ -93,33 +94,32 @@ export function PrintCard() {
         </div>
       ) : (
         <>
-          <div className="job">
-            <div className="thumb">{info.thumbnail ? <img src={info.thumbnail} alt="" /> : <Layers size={28} aria-hidden />}</div>
-            <div style={{ minWidth: 0 }}>
-              <div className="job-name">{filename}</div>
-              <div className="job-sub">
-                {state === 'paused' ? t('print.paused') : t('print.printing')}
-                {info.filamentType ? ` · ${info.filamentType}` : ''}
-                {info.filamentGrams ? ` · ${info.filamentGrams.toFixed(0)} g` : info.filamentMeters ? ` · ${t('print.meters', { m: info.filamentMeters.toFixed(1) })}` : ''}
+          <div className="hero">
+            <ProgressRing
+              value={progress}
+              paused={state === 'paused'}
+              label={t('print.progress')}
+              sub={layer != null && layers ? t('print.layerOf', { n: layer, total: layers }) : ''}
+            />
+            <div className="hero-info">
+              <div className="job">
+                <div className="thumb">{info.thumbnail ? <img src={info.thumbnail} alt="" /> : <Layers size={24} aria-hidden />}</div>
+                <div style={{ minWidth: 0 }}>
+                  <div className="job-name">{filename}</div>
+                  <div className="job-sub">
+                    <span className={`state-dot ${state === 'paused' ? 'paused' : ''}`} aria-hidden />
+                    {state === 'paused' ? t('print.paused') : t('print.printing')}
+                    {info.filamentType ? ` · ${info.filamentType}` : ''}
+                    {info.filamentGrams ? ` · ${info.filamentGrams.toFixed(0)} g` : info.filamentMeters ? ` · ${t('print.meters', { m: info.filamentMeters.toFixed(1) })}` : ''}
+                  </div>
+                </div>
+              </div>
+              <div className="stats">
+                <Stat icon={<Hourglass size={14} />} label={t('print.left')} value={formatDuration(remaining)} />
+                <Stat icon={<CalendarClock size={14} />} label={t('print.ends')} value={remaining != null ? formatClock(Date.now() + remaining * 1000, lang) : '—'} />
+                <Stat icon={<Clock size={14} />} label={t('print.elapsed')} value={formatDuration(elapsed)} />
               </div>
             </div>
-          </div>
-          <div className="big-pct num">{(progress * 100).toFixed(0)}%</div>
-          <div
-            className={`bar ${state === 'paused' ? 'paused' : ''}`}
-            role="progressbar"
-            aria-valuenow={Math.round(progress * 100)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={t('print.progress')}
-          >
-            <i style={{ width: `${progress * 100}%` }} />
-          </div>
-          <div className="stats">
-            <Stat icon={<Hourglass size={14} />} label={t('print.left')} value={formatDuration(remaining)} />
-            <Stat icon={<CalendarClock size={14} />} label={t('print.ends')} value={remaining != null ? formatClock(Date.now() + remaining * 1000, lang) : '—'} />
-            <Stat icon={<Clock size={14} />} label={t('print.elapsed')} value={formatDuration(elapsed)} />
-            <Stat icon={<Layers size={14} />} label={t('print.layer')} value={layer != null && layers ? `${layer} / ${layers}` : '—'} />
           </div>
           <div className="actions">
             {state === 'paused' ? (
@@ -135,11 +135,35 @@ export function PrintCard() {
               <Square size={16} aria-hidden />{t('print.stop')}
             </button>
           </div>
+          {onView3D && filename && (
+            <button className="btn ghost wide" onClick={() => onView3D(filename)}>
+              <Box size={18} aria-hidden />{t('files.view')}
+            </button>
+          )}
           <ObjectsList />
         </>
       )}
       {error && <div className="alert error" style={{ marginTop: 12 }} role="alert">{error}</div>}
     </section>
+  );
+}
+
+/** Anillo de progreso (la vista "tipo app" del móvil, también en el ordenador). */
+function ProgressRing({ value, paused, label, sub }: { value: number; paused: boolean; label: string; sub: string }) {
+  const pct = Math.round(Math.min(1, Math.max(0, value)) * 100);
+  const r = 52;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className={`ring ${paused ? 'paused' : ''}`} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+      <svg viewBox="0 0 120 120" aria-hidden>
+        <circle cx="60" cy="60" r={r} className="ring-track" />
+        <circle cx="60" cy="60" r={r} className="ring-fill" strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 60 60)" />
+      </svg>
+      <div className="ring-text">
+        <span className="ring-pct num">{pct}%</span>
+        {sub && <span className="ring-sub num">{sub}</span>}
+      </div>
+    </div>
   );
 }
 

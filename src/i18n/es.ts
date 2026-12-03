@@ -18,6 +18,15 @@ export const es = {
   'top.settings': 'Ajustes',
   'top.logout': 'Cerrar sesión',
 
+  // Pestañas (móvil)
+  'nav.label': 'Secciones',
+  'nav.print': 'Impresión',
+  'nav.control': 'Control',
+  'nav.files': 'Archivos',
+  'nav.history': 'Historial',
+  'sheet.layers': '{n} capas',
+  'sheet.openAria': 'Abrir {file}',
+
   // App
   'app.missingHost': 'Falta poner la IP de la impresora para conectarse.',
   'app.openSettings': 'Abrir ajustes',
@@ -58,6 +67,7 @@ export const es = {
   'print.ends': 'Termina',
   'print.elapsed': 'Lleva',
   'print.layer': 'Capa',
+  'print.layerOf': 'Capa {n} de {total}',
   'print.resume': 'Reanudar',
   'print.pause': 'Pausar',
   'print.stop': 'Parar',
@@ -109,6 +119,7 @@ export const es = {
   'speed.ultrafast': 'Ultrarrápido',
   'control.fanPart': 'Ventilador de capa',
   'control.fanAux': 'Ventilador auxiliar',
+  'control.fanShort': 'Ventilador',
   'control.exactSpeed': 'Velocidad exacta',
   'control.flow': 'Flujo',
   'control.changeFilament': 'Cambiar filamento',

@@ -11,8 +11,12 @@ import { TempCard } from './components/TempCard';
 import { TopBar } from './components/TopBar';
 import { useInView } from './lib/useInView';
 import { getSettings } from './settings/api';
-import { PrinterContext, usePrinterConnection } from './moonraker/usePrinter';
+import { PrinterContext, usePrinterConnection, type PrinterState } from './moonraker/usePrinter';
 import { useT } from './i18n';
+import { FileSheet } from './components/FileSheet';
+import { MobileNav, TempStrip } from './components/MobileNav';
+import { MOBILE_QUERY, useMediaQuery } from './lib/useMediaQuery';
+import { hashForTab, tabFromHash, type Tab } from './lib/tabs';
 
 // three.js pesa; se carga aparte para que el panel aparezca antes en el móvil.
 const GcodeViewer = lazy(() => import('./components/GcodeViewer').then((m) => ({ default: m.GcodeViewer })));
@@ -26,7 +30,11 @@ function ViewerPlaceholder() {
 }
 
 export default function App() {
-  const printer = usePrinterConnection();
+  return <AppShell printer={usePrinterConnection()} />;
+}
+
+/** El panel en sí, con la conexión ya hecha (separado para poder probarlo con datos simulados). */
+export function AppShell({ printer }: { printer: PrinterState }) {
   const t = useT();
   const printing: string = printer.status.print_stats?.filename ?? '';
   const [viewerPath, setViewerPath] = useState<string | null>(null);
@@ -36,6 +44,16 @@ export default function App() {
   // null = aún no se sabe; '' = falta configurar la impresora.
   const [printerHost, setPrinterHost] = useState<string | null>(null);
   const [printerName, setPrinterName] = useState('');
+  // Móvil: pestañas abajo. Las que no se ven siguen montadas (no se pierde, p. ej., el progreso de "Meter filamento").
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  const [tab, setTabState] = useState<Tab>(() => tabFromHash(location.hash));
+  const setTab = (next: Tab) => {
+    setTabState(next);
+    history.replaceState(history.state, '', location.pathname + location.search + hashForTab(next));
+    window.scrollTo(0, 0);
+  };
+  // Ficha con la vista 3D del archivo que se imprime (móvil).
+  const [sheetPath, setSheetPath] = useState<string | null>(null);
 
   useEffect(() => {
     document.title = printerName ? `${printerName} · K2 Dashboard` : 'K2 Dashboard';
@@ -59,7 +77,7 @@ export default function App() {
   return (
     <PrinterContext.Provider value={printer}>
       <ConfirmProvider>
-        <div className="app">
+        <div className={`app ${mobile ? 'is-mobile' : ''}`}>
           <TopBar name={printerName} onSettings={() => setSettingsOpen(true)} />
           {printerHost === '' && (
             <div className="alert warn setup-banner" role="status">
@@ -70,23 +88,44 @@ export default function App() {
             </div>
           )}
           <AlertBanner />
-          <main className="grid">
-            <div className="area-print"><PrintCard /></div>
-            <div className="area-temps"><TempCard /></div>
-            <div className="area-control"><ControlCard /></div>
-            <div className="area-history"><HistoryCard /></div>
-            <div className="area-viewer" ref={viewerSlot}>
-              {viewerSeen ? (
-                <Suspense fallback={<ViewerPlaceholder />}>
-                  <GcodeViewer path={viewerPath} />
-                </Suspense>
-              ) : (
-                <ViewerPlaceholder />
-              )}
-            </div>
-            <div className="area-files"><FilesCard viewerPath={viewerPath} onView={setViewerPath} /></div>
-          </main>
+          {mobile ? (
+            <main className="tabs">
+              <div className="tab-panel" hidden={tab !== 'print'}>
+                <PrintCard onView3D={setSheetPath} />
+                <TempStrip onOpen={() => setTab('control')} />
+              </div>
+              <div className="tab-panel" hidden={tab !== 'control'}>
+                <ControlCard />
+                <TempCard />
+              </div>
+              <div className="tab-panel" hidden={tab !== 'files'}>
+                <FilesCard viewerPath={null} onView={setSheetPath} compact />
+              </div>
+              <div className="tab-panel" hidden={tab !== 'history'}>
+                <HistoryCard />
+              </div>
+            </main>
+          ) : (
+            <main className="grid">
+              <div className="area-print"><PrintCard /></div>
+              <div className="area-temps"><TempCard /></div>
+              <div className="area-control"><ControlCard /></div>
+              <div className="area-history"><HistoryCard /></div>
+              <div className="area-viewer" ref={viewerSlot}>
+                {viewerSeen ? (
+                  <Suspense fallback={<ViewerPlaceholder />}>
+                    <GcodeViewer path={viewerPath} />
+                  </Suspense>
+                ) : (
+                  <ViewerPlaceholder />
+                )}
+              </div>
+              <div className="area-files"><FilesCard viewerPath={viewerPath} onView={setViewerPath} /></div>
+            </main>
+          )}
         </div>
+        {mobile && <MobileNav tab={tab} onTab={setTab} />}
+        {mobile && sheetPath && <FileSheet path={sheetPath} onClose={() => setSheetPath(null)} />}
         {settingsOpen && (
           <SettingsDialog
             onClose={() => setSettingsOpen(false)}
